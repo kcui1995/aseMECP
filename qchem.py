@@ -51,8 +51,8 @@ class QChem(FileIOCalculator):
                                   label, atoms, **kwargs)
         
         # use new file names for each calculation to avoid overwrite
-        #self.cnt = 0
-        #self.label_base = self.label
+        self.cnt = 0
+        self.label_base = self.label
 
         # Augment the command by various flags
         if pbs:
@@ -177,8 +177,8 @@ class QChem(FileIOCalculator):
                         gradient.append([float(gx), float(gy), float(gz)])
     
     def write_input(self, atoms, properties=None, system_changes=None):
-        #self.label = self.label_base + f'{self.cnt:02d}'
-        #self.cnt += 1
+        self.label = self.label_base + f'{self.cnt:02d}'
+        self.cnt += 1
 
         FileIOCalculator.write_input(self, atoms, properties, system_changes)
         filename = self.label + '.inp'
