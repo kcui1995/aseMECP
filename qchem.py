@@ -89,6 +89,8 @@ class QChem(FileIOCalculator):
             if 'CIS_STATE_DERIV' in [prm.upper() for prm in self.parameters]:
                 CIS_state_prm = [prm for prm in self.parameters if prm.upper() == 'CIS_STATE_DERIV'][0]
                 CIS_state = self.parameters[CIS_state_prm]
+        if 'SOLVENT_METHOD' in [prm.upper() for prm in self.parameters]:
+            solvent = True
 
         with open(filename, 'r') as fileobj:
             lineiter = iter(fileobj)
@@ -104,7 +106,7 @@ class QChem(FileIOCalculator):
                 elif CIS_energy and f' Total energy for state{CIS_state:4d}' in line: 
                     convert = ase.units.Hartree
                     self.results['energy'] = float(line.split()[5]) * convert
-                elif ' Gradient of SCF Energy' in line:
+                elif ' Gradient of SCF Energy' in line and not solvent:
                     # Read gradient as 3 by N array and transpose at the end
                     gradient = [[] for _ in range(3)]
                     # Skip first line containing atom numbering
@@ -132,7 +134,7 @@ class QChem(FileIOCalculator):
                             # Minus to convert from gradient to force
                             self.results['forces'] = np.array(gradient).T * (-ase.units.Hartree / ase.units.Bohr)
                             break
-                elif 'Gradient of the state energy (including CIS Excitation Energy)' in line:
+                elif 'Gradient of the state energy (including CIS Excitation Energy)' in line and not solvent:
                     # When 'CIS_STATE_DERIV' is set, the output gradient will be the one for the excited state
                     # Read gradient as 3 by N array and transpose at the end
                     gradient = [[] for _ in range(3)]
@@ -161,6 +163,18 @@ class QChem(FileIOCalculator):
                             # Minus to convert from gradient to force
                             self.results['forces'] = np.array(gradient).T * (-ase.units.Hartree / ase.units.Bohr)
                             break
+                elif 'Computing fast CPCM-SWIG gradient for CIS density' in line:
+                    gradient = []
+                    # Skip next 5 lines 
+                    for i in range(5):
+                        next(lineiter)
+                    while True:
+                        line_i = next(lineiter)
+                        if '----' in line_i:
+                            self.results['forces'] = np.array(gradient) * (-ase.units.Hartree / ase.units.Bohr)
+                            break
+                        gx, gy, gz = line_i.split()[1:]
+                        gradient.append([float(gx), float(gy), float(gz)])
 
     def write_input(self, atoms, properties=None, system_changes=None):
         self.label = self.label_base + f'{self.cnt:02d}'
