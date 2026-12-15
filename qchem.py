@@ -12,7 +12,7 @@ class QChem(FileIOCalculator):
     name = 'QChem'
 
     implemented_properties = ['energy', 'forces']
-    command = 'qchem PREFIX.inp PREFIX.out'
+    _legacy_default_command = 'qchem PREFIX.inp PREFIX.out'
 
     # Following the minimal requirements given in
     default_parameters = {'method': 'hf',
@@ -51,8 +51,8 @@ class QChem(FileIOCalculator):
                                   label, atoms, **kwargs)
         
         # use new file names for each calculation to avoid overwrite
-        self.cnt = 0
-        self.label_base = self.label
+        #self.cnt = 0
+        #self.label_base = self.label
 
         # Augment the command by various flags
         if pbs:
@@ -175,10 +175,10 @@ class QChem(FileIOCalculator):
                             break
                         gx, gy, gz = line_i.split()[1:]
                         gradient.append([float(gx), float(gy), float(gz)])
-
+    
     def write_input(self, atoms, properties=None, system_changes=None):
-        self.label = self.label_base + f'{self.cnt:02d}'
-        self.cnt += 1
+        #self.label = self.label_base + f'{self.cnt:02d}'
+        #self.cnt += 1
 
         FileIOCalculator.write_input(self, atoms, properties, system_changes)
         filename = self.label + '.inp'
@@ -194,7 +194,7 @@ class QChem(FileIOCalculator):
                     fileobj.write('   %-25s   %s\n' % ('JOBTYPE', 'SP'))
 
             for prm in self.parameters:
-                if prm not in ['charge', 'multiplicity']:
+                if prm not in ['charge', 'multiplicity', 'extra_rem']:
                     if self.parameters[prm] is not None:
                         if isinstance(self.parameters[prm], str):
                             fileobj.write('   %-25s   %s\n' % (
@@ -209,6 +209,10 @@ class QChem(FileIOCalculator):
             # Not even a parameters as this is an absolute necessity
             fileobj.write('   %-25s   %s\n' % ('SYM_IGNORE', 'TRUE'))
             fileobj.write('$end\n\n')
+
+            if 'extra_rem' in self.parameters.keys():
+                fileobj.write(self.parameters['extra_rem'])
+                fileobj.write('\n')
 
             fileobj.write('$molecule\n')
             # Following the example set by the gaussian calculator
